@@ -1,4 +1,4 @@
-import type { AnimeCard, WatchStatus } from '@/db/schema';
+import type { AnimeCard, WatchStatus } from '@/domain/card';
 
 export const STATUS_LABELS: Record<WatchStatus, string> = {
   watching: '보는 중',

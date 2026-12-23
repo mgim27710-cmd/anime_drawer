@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
-import { WATCH_STATUSES, type WatchStatus } from '@/db/schema';
+import { WATCH_STATUSES, type WatchStatus } from '@/domain/card';
 import { STATUS_LABELS } from '@/lib/card-fields';
 import { colors, radius, spacing } from '@/theme';
 

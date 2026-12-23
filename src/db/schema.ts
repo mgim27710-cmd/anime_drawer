@@ -1,11 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
-export const CARD_SOURCES = ['manual', 'kitsu', 'jikan'] as const;
-export type CardSource = (typeof CARD_SOURCES)[number];
+import { CARD_SOURCES, WATCH_STATUSES } from '@/domain/card';
 
-export const WATCH_STATUSES = ['watching', 'completed', 'wishlist'] as const;
-export type WatchStatus = (typeof WATCH_STATUSES)[number];
+// 이 파일은 SQLite 저장소 구현의 일부다. 화면·도메인 코드는 여기를 import 하지 않고 @/domain/card 를 쓴다.
 
 export const animeCards = sqliteTable(
   'anime_cards',
@@ -63,5 +61,4 @@ export const collectionItems = sqliteTable(
   (t) => [primaryKey({ columns: [t.collectionId, t.cardId] }), index('collection_items_card_idx').on(t.cardId)],
 );
 
-export type AnimeCard = typeof animeCards.$inferSelect;
 export type Collection = typeof collections.$inferSelect;

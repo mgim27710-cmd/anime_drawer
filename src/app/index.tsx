@@ -4,10 +4,9 @@ import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Poster } from '@/components/poster';
-import { getDb } from '@/db/client';
-import type { AnimeCard } from '@/db/schema';
+import type { AnimeCard } from '@/domain/card';
 import { displayTitle, posterUri } from '@/lib/card-fields';
-import { listCards } from '@/repositories/cards';
+import { useCardReader } from '@/providers/repository-provider';
 import { colors, spacing } from '@/theme';
 
 const COLUMNS = 3;
@@ -16,12 +15,13 @@ export default function CardListScreen() {
   const [cards, setCards] = useState<AnimeCard[] | null>(null);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const cardReader = useCardReader();
 
   // 추가·편집 화면에서 돌아올 때마다 다시 읽는다. 카드 수백 장 수준에선 전체 조회로 충분하다.
   useFocusEffect(
     useCallback(() => {
-      listCards(getDb()).then(setCards);
-    }, []),
+      cardReader.list().then(setCards);
+    }, [cardReader]),
   );
 
   const itemWidth = (Math.min(width, 720) - spacing.lg * 2 - spacing.md * (COLUMNS - 1)) / COLUMNS;
