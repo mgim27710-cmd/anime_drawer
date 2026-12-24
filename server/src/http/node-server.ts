@@ -32,6 +32,15 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 /** ApiHandler 를 Node 기본 http 서버에 붙이는 어댑터. 프레임워크 없이 쓴다. */
 export function createNodeServer(handle: ApiHandler): Server {
   return createServer(async (req, res) => {
+    // 웹 화면(다른 포트)에서도 부를 수 있게 허용한다. 쿠키가 아니라 Bearer 토큰을 쓰므로
+    // 다른 사이트가 사용자의 로그인 상태를 빌려 쓸 수 없다.
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204).end();
+      return;
+    }
     let status: number;
     let body: unknown;
     try {

@@ -1,28 +1,44 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useMemo } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import type { CardRepository } from '@/domain/card-repository';
+import { createHttpAuthClient } from '@/api/http-auth-client';
+import { createApiClient } from '@/api/http-client';
+import { serverUrl } from '@/api/server-url';
+import { AuthProvider, useAuth } from '@/providers/auth-provider';
 import { RepositoryProvider } from '@/providers/repository-provider';
-import { openCardRepository } from '@/repositories/open-card-repository';
+import { HttpCardRepository } from '@/repositories/http-card-repository';
+import { tokenStore } from '@/storage/token-store';
 import { colors } from '@/theme';
 
+// 어떤 구현(서버 주소, 저장소)을 쓸지 정하는 곳은 여기 한 군데다. 화면은 인터페이스만 안다.
+const api = createApiClient(serverUrl());
+const authClient = createHttpAuthClient(api);
+
 export default function RootLayout() {
-  const [cards, setCards] = useState<CardRepository | null>(null);
-  const [error, setError] = useState<Error | null>(null);
+  return (
+    <AuthProvider client={authClient} store={tokenStore}>
+      <StatusBar style="dark" />
+      <Navigator />
+    </AuthProvider>
+  );
+}
 
-  // 저장된 카드를 다 읽기 전에는 화면을 띄우지 않는다.
-  useEffect(() => {
-    openCardRepository().then(setCards, (e: Error) => setError(e));
-  }, []);
+function Navigator() {
+  const { token, expire } = useAuth();
+  const cards = useMemo(() => new HttpCardRepository(api, token ?? '', expire), [token, expire]);
 
-  if (error) return <StorageError error={error} />;
-  if (!cards) return <Loading />;
+  if (token === undefined) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={colors.accent} />
+      </View>
+    );
+  }
 
   return (
     <RepositoryProvider cards={cards}>
-      <StatusBar style="dark" />
       <Stack
         screenOptions={{
           headerTintColor: colors.text,
@@ -30,33 +46,19 @@ export default function RootLayout() {
           headerShadowVisible: false,
           contentStyle: { backgroundColor: colors.background },
         }}>
-        <Stack.Screen name="index" options={{ title: '애니 서랍' }} />
-        <Stack.Screen name="card/new" options={{ title: '카드 직접 추가', presentation: 'modal' }} />
-        <Stack.Screen name="card/[id]" options={{ title: '카드' }} />
+        <Stack.Protected guard={token !== null}>
+          <Stack.Screen name="index" options={{ title: '애니 서랍' }} />
+          <Stack.Screen name="card/new" options={{ title: '카드 직접 추가', presentation: 'modal' }} />
+          <Stack.Screen name="card/[id]" options={{ title: '카드' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={token === null}>
+          <Stack.Screen name="login" options={{ title: '로그인' }} />
+        </Stack.Protected>
       </Stack>
     </RepositoryProvider>
   );
 }
 
-function Loading() {
-  return (
-    <View style={styles.center}>
-      <ActivityIndicator color={colors.accent} />
-    </View>
-  );
-}
-
-function StorageError({ error }: { error: Error }) {
-  return (
-    <View style={styles.center}>
-      <Text style={styles.errorTitle}>저장된 카드를 불러오지 못했어요</Text>
-      <Text style={styles.errorBody}>{error.message}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colors.background },
-  errorTitle: { fontSize: 17, fontWeight: '700', color: colors.text, marginBottom: 8 },
-  errorBody: { fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
 });

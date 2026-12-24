@@ -4,8 +4,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Field, Input } from '@/components/form';
 import { Poster } from '@/components/poster';
-import { CardValidationError } from '@/domain/card';
 import { showError } from '@/lib/confirm';
+import { errorMessage } from '@/lib/error-message';
 import { deletePosterFile, pickPoster } from '@/lib/poster-file';
 import { useCardWriter } from '@/providers/repository-provider';
 import { colors, spacing } from '@/theme';
@@ -31,7 +31,7 @@ export default function NewCardScreen() {
       const card = await cardWriter.create({ titleOriginal: title, titleKorean, localPosterPath: poster });
       router.replace({ pathname: '/card/[id]', params: { id: String(card.id) } });
     } catch (e) {
-      showError(e instanceof CardValidationError ? e.message : '저장하지 못했어요.');
+      showError(errorMessage(e, '저장하지 못했어요.'));
       setSaving(false);
     }
   };

@@ -13,6 +13,13 @@ DATABASE_URL=postgres://user:pass@localhost:5432/anime_dev npm run migrate
 DATABASE_URL=postgres://user:pass@localhost:5432/anime_dev PORT=3000 npm start
 ```
 
+## PostgreSQL 없이 확인
+
+```
+npm run dev
+```
+메모리에만 저장합니다. 서버를 끄면 데이터가 사라집니다.
+
 ## 테스트
 
 서버 테스트는 진짜 PostgreSQL 에 붙는다. 루트에서:

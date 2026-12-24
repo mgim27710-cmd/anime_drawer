@@ -1,4 +1,4 @@
-import { CARD_SOURCES, WATCH_STATUSES, type AnimeCard } from '@/domain/card';
+import { CARD_SOURCES, WATCH_STATUSES, type AnimeCard } from '../domain/card';
 
 /**
  * 카드 전체를 파일 하나에 담는 형식. version 은 나중에 칸이 바뀌면 옛 파일을 고쳐 읽기 위한 번호다.

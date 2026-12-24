@@ -8,7 +8,8 @@
     "build": "tsc -p tsconfig.json && node -e \"require('fs').cpSync('migrations','dist/server/migrations',{recursive:true})\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "migrate": "npm run build && node dist/server/src/db/migrate-cli.js",
-    "start": "node dist/server/src/main.js"
+    "start": "node dist/server/src/main.js",
+    "dev": "npm run build && node dist/server/src/dev-memory.js"
   },
   "dependencies": {
     "pg": "^8.23.1"

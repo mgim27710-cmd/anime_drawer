@@ -1,18 +1,37 @@
 # Ani Seorap - 애니 서랍
 
 재밌게 본 애니를 카드로 모아 별점과 한 줄 감상을 남기는 개인용 애니 컬렉션 앱.
-로그인 없이 기기 안 JSON 파일에 저장한다(DB 라이브러리 없음, SQLite 사용 안 함). 서버(이메일 로그인 + PostgreSQL)는 `server/`에 있고, 앱 연결은 다음 단계다. 자세한 내용은 `server/README.md`. Android 우선, React Native + Expo SDK 58.
+이메일로 로그인하고, 카드는 서버(`server/`, PostgreSQL)에 저장한다. SQLite는 쓰지 않는다. 자세한 내용은 `server/README.md`. Android 우선, React Native + Expo SDK 58.
 
-## 실행 (폰에서 보기)
+## 실행 (PC에서)
 
-1. 폰에 Play 스토어에서 **Expo Go** 설치
-2. PC와 폰을 같은 Wi-Fi에 연결
-3. PC에서:
-   ```
-   npm install
-   npx expo start
-   ```
-4. 터미널에 뜬 QR 코드를 Expo Go로 찍는다.
+터미널을 두 개 씁니다. 둘 다 프로젝트 폴더에서 시작합니다.
+
+**1. 서버** (PostgreSQL 없이 확인하는 메모리 모드. 끄면 계정과 카드가 사라짐)
+```
+cd server
+npm install
+npm run dev
+```
+
+**2. 앱**
+```
+npm install
+npx expo start
+```
+- PC 브라우저: 터미널에서 `w`
+- 폰: Expo Go로 QR 코드를 찍기. PC와 같은 Wi-Fi여야 하고, Windows 방화벽에서 Node.js를 허용해야 합니다.
+
+앱은 Expo 개발 서버와 같은 주소의 3000번 포트에 접속합니다. 다른 서버를 쓰려면 `EXPO_PUBLIC_API_URL`을 설정합니다.
+
+### PostgreSQL로 실행 (데이터가 남음)
+PostgreSQL에 DB를 만든 뒤, PowerShell에서:
+```
+cd server
+$env:DATABASE_URL="postgres://사용자:비밀번호@localhost:5432/anime_dev"
+npm run build
+npm start
+```
 
 ## 확인
 
@@ -26,9 +45,10 @@ npm run lint
 
 | 경로 | 내용 |
 |---|---|
-| `src/app/` | 화면 (Expo Router 파일 기반 라우팅). `_layout.tsx`가 저장소를 열어 주입한다 |
+| `src/app/` | 화면 (Expo Router 파일 기반 라우팅). `_layout.tsx`가 구현을 골라 주입한다 |
 | `src/domain/` | 카드 타입, 정리·검증 규칙, `CardRepository` 인터페이스. 저장 방식을 모른다 |
-| `src/repositories/` | 저장소 구현. `JsonCardRepository`(앱), `InMemoryCardRepository`(테스트). 구현 선택은 `open-card-repository.ts` 한 곳 |
+| `src/repositories/` | 저장소 구현. `HttpCardRepository`(앱), `InMemoryCardRepository`(테스트·개발 서버), `JsonCardRepository`(오프라인 보관용, 아직 미사용) |
+| `src/api/` | 서버 통신, 로그인 클라이언트, 서버 주소 |
 | `src/storage/` | 문자열 하나 읽고 쓰기(`TextStore`). 폰은 파일(expo-file-system), 웹은 localStorage |
 | `src/providers/` | 화면에 저장소를 넘겨주는 React Context |
 | `src/lib/`, `src/components/` | 공용 함수와 화면 부품 |

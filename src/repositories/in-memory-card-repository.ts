@@ -1,7 +1,7 @@
-import { CardNotFoundError, DuplicateCardError, type AnimeCard, type CardId, type CardPatch, type NewCardInput } from '@/domain/card';
-import type { CardRepository, Clock } from '@/domain/card-repository';
-import { systemClock } from '@/domain/card-repository';
-import { prepareCardPatch, prepareNewCard } from '@/domain/card-rules';
+import { CardNotFoundError, DuplicateCardError, type AnimeCard, type CardId, type CardPatch, type NewCardInput } from '../domain/card';
+import type { CardRepository, Clock } from '../domain/card-repository';
+import { systemClock } from '../domain/card-repository';
+import { prepareCardPatch, prepareNewCard } from '../domain/card-rules';
 
 import type { CardSnapshot } from './card-snapshot';
 
