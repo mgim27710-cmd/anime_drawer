@@ -3,9 +3,22 @@ import type { CardRepository } from '@/domain/card-repository';
 
 export type ContractSubject = { repo: CardRepository; close?: () => void };
 
+/** 비동기로 열어야 하는 저장소(파일, DB)를 계약 테스트에 넘기려고, 처음 쓸 때 여는 껍데기로 감싼다. */
+export function lazyRepository(open: () => Promise<CardRepository>): CardRepository {
+  let repo: Promise<CardRepository> | undefined;
+  const r = () => (repo ??= open());
+  return {
+    get: async (id) => (await r()).get(id),
+    list: async () => (await r()).list(),
+    create: async (i) => (await r()).create(i),
+    update: async (id, p) => (await r()).update(id, p),
+    delete: async (id) => (await r()).delete(id),
+  };
+}
+
 /**
  * 모든 CardRepository 구현이 통과해야 하는 공통 테스트(리스코프 교체 원칙 검사).
- * 메모리·JSON 파일 구현이 둘 다 통과한다. 새 구현(예: 서버 API)을 만들면 이 함수를 한 번 불러 같은 약속을 지키는지 확인한다.
+ * 메모리·JSON 파일(앱), PostgreSQL(서버) 구현이 모두 통과한다. 새 구현(예: 서버 API)을 만들면 이 함수를 한 번 불러 같은 약속을 지키는지 확인한다.
  * make 는 시계를 받는다: 테스트가 clock.set() 으로 "지금"을 정한다.
  */
 export function describeCardRepositoryContract(name: string, make: (now: () => Date) => ContractSubject) {

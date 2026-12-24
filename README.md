@@ -1,7 +1,7 @@
 # Ani Seorap - 애니 서랍
 
 재밌게 본 애니를 카드로 모아 별점과 한 줄 감상을 남기는 개인용 애니 컬렉션 앱.
-로그인 없이 기기 안 JSON 파일에 저장한다(DB 라이브러리 없음, SQLite 사용 안 함). 서버(AWS)는 나중에 같은 저장소 인터페이스 뒤에 붙인다. Android 우선, React Native + Expo SDK 58.
+로그인 없이 기기 안 JSON 파일에 저장한다(DB 라이브러리 없음, SQLite 사용 안 함). 서버(이메일 로그인 + PostgreSQL)는 `server/`에 있고, 앱 연결은 다음 단계다. 자세한 내용은 `server/README.md`. Android 우선, React Native + Expo SDK 58.
 
 ## 실행 (폰에서 보기)
 

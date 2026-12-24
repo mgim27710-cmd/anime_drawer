@@ -1,24 +1,12 @@
 import { MemoryTextStore, type TextStore } from '@/storage/text-store';
 
-import { describeCardRepositoryContract } from './card-repository.contract';
+import { describeCardRepositoryContract, lazyRepository } from './card-repository.contract';
 import { CorruptCardFileError } from './card-snapshot';
 import { JsonCardRepository } from './json-card-repository';
 
-/** open() 이 비동기라, 계약 테스트에는 파일 없이 바로 쓸 수 있는 새 저장소를 넘기려고 감싼다. */
-describeCardRepositoryContract('JsonCardRepository', (now) => {
-  const store = new MemoryTextStore();
-  let repo: Promise<JsonCardRepository> | undefined;
-  const lazy = () => (repo ??= JsonCardRepository.open(store, now));
-  return {
-    repo: {
-      get: async (id) => (await lazy()).get(id),
-      list: async () => (await lazy()).list(),
-      create: async (i) => (await lazy()).create(i),
-      update: async (id, p) => (await lazy()).update(id, p),
-      delete: async (id) => (await lazy()).delete(id),
-    },
-  };
-});
+describeCardRepositoryContract('JsonCardRepository', (now) => ({
+  repo: lazyRepository(() => JsonCardRepository.open(new MemoryTextStore(), now)),
+}));
 
 describe('JsonCardRepository: 파일 저장', () => {
   it('저장소를 다시 열어도 카드가 그대로다 (앱을 껐다 켜기)', async () => {

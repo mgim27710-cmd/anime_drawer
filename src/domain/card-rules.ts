@@ -1,6 +1,5 @@
-import { isValidDate, isValidRating } from '@/lib/card-fields';
-
 import { CardValidationError, type CardPatch, type CardSource, type NewCardInput } from './card';
+import { isValidDate, isValidRating } from './card-validators';
 
 /**
  * 저장소 구현과 무관한 카드 규칙(정리·검증). 어떤 저장소든 저장 전에 이 함수를 거친다.

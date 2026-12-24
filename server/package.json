@@ -1,0 +1,21 @@
+{
+  "name": "anime-drawer-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "애니 서랍 API 서버 (Node 기본 http + PostgreSQL)",
+  "main": "dist/server/src/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"require('fs').cpSync('migrations','dist/server/migrations',{recursive:true})\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "migrate": "npm run build && node dist/server/src/db/migrate-cli.js",
+    "start": "node dist/server/src/main.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "typescript": "~6.0.3"
+  }
+}
