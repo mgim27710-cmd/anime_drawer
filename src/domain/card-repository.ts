@@ -1,7 +1,7 @@
 import type { AnimeCard, CardId, CardPatch, NewCardInput } from './card';
 
 /**
- * 카드 저장소 계약. 화면은 이 인터페이스에만 의존하고, 실제 구현(SQLite, 서버 API 등)은
+ * 카드 저장소 계약. 화면은 이 인터페이스에만 의존하고, 실제 구현(폰 파일, 서버 API 등)은
  * 앱 시작점(src/app/_layout.tsx)에서 골라 주입한다.
  *
  * 모든 구현이 지켜야 할 약속 (repositories/card-repository.contract.ts 에서 같은 테스트로 검사):

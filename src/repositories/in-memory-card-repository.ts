@@ -3,15 +3,34 @@ import type { CardRepository, Clock } from '@/domain/card-repository';
 import { systemClock } from '@/domain/card-repository';
 import { prepareCardPatch, prepareNewCard } from '@/domain/card-rules';
 
+import type { CardSnapshot } from './card-snapshot';
+
 /**
  * 메모리에만 두는 구현. 앱을 끄면 사라진다.
- * 화면 테스트의 가짜 저장소로 쓰고, SQLite 구현과 같은 계약 테스트를 통과해 둘이 서로 바꿔 끼울 수 있음을 보인다.
+ * 파일 저장소(JsonCardRepository)가 이것을 속에 두고 바뀔 때마다 파일에 적는다.
+ * 화면 테스트의 가짜 저장소로도 쓴다.
  */
 export class InMemoryCardRepository implements CardRepository {
   private cards = new Map<CardId, AnimeCard>();
   private nextId = 1;
 
-  constructor(private readonly now: Clock = systemClock) {}
+  constructor(
+    private readonly now: Clock = systemClock,
+    snapshot?: CardSnapshot,
+  ) {
+    if (snapshot) this.restore(snapshot);
+  }
+
+  /** 지금 상태를 통째로 복사해 돌려준다. 파일 저장·백업용. */
+  toSnapshot(): CardSnapshot {
+    return { nextId: this.nextId, cards: [...this.cards.values()].map((c) => ({ ...c })) };
+  }
+
+  /** 상태를 통째로 바꾼다. 파일에서 읽은 내용이나 저장 실패 시 되돌리기용. */
+  restore(snapshot: CardSnapshot): void {
+    this.cards = new Map(snapshot.cards.map((c) => [c.id, { ...c }]));
+    this.nextId = snapshot.nextId;
+  }
 
   async create(raw: NewCardInput): Promise<AnimeCard> {
     const input = prepareNewCard(raw);

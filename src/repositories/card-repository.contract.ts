@@ -5,7 +5,7 @@ export type ContractSubject = { repo: CardRepository; close?: () => void };
 
 /**
  * 모든 CardRepository 구현이 통과해야 하는 공통 테스트(리스코프 교체 원칙 검사).
- * 새 구현(예: 서버 API)을 만들면 이 함수를 한 번 불러 같은 약속을 지키는지 확인한다.
+ * 메모리·JSON 파일 구현이 둘 다 통과한다. 새 구현(예: 서버 API)을 만들면 이 함수를 한 번 불러 같은 약속을 지키는지 확인한다.
  * make 는 시계를 받는다: 테스트가 clock.set() 으로 "지금"을 정한다.
  */
 export function describeCardRepositoryContract(name: string, make: (now: () => Date) => ContractSubject) {

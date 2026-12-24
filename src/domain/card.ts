@@ -1,6 +1,6 @@
 /**
- * 카드 도메인 모델. 저장 방식(SQLite, 서버 API 등)과 무관하게 앱 전체가 이 타입만 바라본다.
- * DB 표 정의(db/schema.ts)가 이 파일을 따르고, 이 파일은 DB를 모른다.
+ * 카드 도메인 모델. 저장 방식(폰 파일, 서버 API 등)과 무관하게 앱 전체가 이 타입만 바라본다.
+ * 이 파일은 저장 방식을 모른다.
  */
 export const CARD_SOURCES = ['manual', 'kitsu', 'jikan'] as const;
 export type CardSource = (typeof CARD_SOURCES)[number];

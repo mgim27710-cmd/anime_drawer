@@ -1,7 +1,7 @@
 # Ani Seorap - 애니 서랍
 
 재밌게 본 애니를 카드로 모아 별점과 한 줄 감상을 남기는 개인용 애니 컬렉션 앱.
-로그인 없이 기기 안(SQLite)에만 저장한다. Android 우선, React Native + Expo SDK 58.
+로그인 없이 기기 안 JSON 파일에 저장한다(DB 라이브러리 없음, SQLite 사용 안 함). 서버(AWS)는 나중에 같은 저장소 인터페이스 뒤에 붙인다. Android 우선, React Native + Expo SDK 58.
 
 ## 실행 (폰에서 보기)
 
@@ -17,7 +17,7 @@
 ## 확인
 
 ```
-npm test           # 단위 테스트 (DB 저장소, 입력 검증)
+npm test           # 단위 테스트 (저장소 계약, 파일 저장, 입력 검증)
 npm run typecheck  # 타입 검사
 npm run lint
 ```
@@ -26,17 +26,18 @@ npm run lint
 
 | 경로 | 내용 |
 |---|---|
-| `src/app/` | 화면 (Expo Router 파일 기반 라우팅) |
-| `src/db/` | Drizzle 스키마, DB 연결 |
-| `drizzle/` | 마이그레이션 (`npm run db:generate`로 생성, 손으로 고치지 않기) |
-| `src/repositories/` | 카드 읽기·쓰기. 화면은 DB를 직접 만지지 않는다 |
+| `src/app/` | 화면 (Expo Router 파일 기반 라우팅). `_layout.tsx`가 저장소를 열어 주입한다 |
+| `src/domain/` | 카드 타입, 정리·검증 규칙, `CardRepository` 인터페이스. 저장 방식을 모른다 |
+| `src/repositories/` | 저장소 구현. `JsonCardRepository`(앱), `InMemoryCardRepository`(테스트). 구현 선택은 `open-card-repository.ts` 한 곳 |
+| `src/storage/` | 문자열 하나 읽고 쓰기(`TextStore`). 폰은 파일(expo-file-system), 웹은 localStorage |
+| `src/providers/` | 화면에 저장소를 넘겨주는 React Context |
 | `src/lib/`, `src/components/` | 공용 함수와 화면 부품 |
 
-테스트는 폰용 expo-sqlite 대신 PC용 better-sqlite3에 **같은 마이그레이션**을 적용해 돌린다.
+모든 저장소 구현은 `card-repository.contract.ts`의 같은 테스트를 통과해야 한다. 서버 저장소를 만들 때도 이 테스트를 그대로 쓴다.
 
 ## 마일스톤
 
-- [x] M1: 프로젝트, 로컬 DB, 직접 입력 카드
+- [x] M1: 프로젝트, 기기 안 저장(JSON 파일), 직접 입력 카드
 - [ ] M2: Kitsu 검색 어댑터 (Jikan 예비), 속도 제한·캐시
 - [ ] M3: 컬렉션, 필터, 내 카드 검색
 - [ ] M4: 공유 이미지, JSON 백업/복원
