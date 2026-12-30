@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 
+import { createAnimeProvider } from './anime';
 import { AuthService } from './auth/auth-service';
 import { ScryptPasswordHasher } from './auth/password';
 import { PgAuthStore } from './auth/pg-auth-store';
@@ -17,7 +18,7 @@ async function main() {
 
   const store = new PgAuthStore(pool);
   const auth = new AuthService(store, store, new ScryptPasswordHasher());
-  const api = createApi({ auth, cardsFor: (userId) => new PgCardRepository(pool, userId) });
+  const api = createApi({ auth, cardsFor: (userId) => new PgCardRepository(pool, userId), anime: createAnimeProvider() });
 
   const server = createNodeServer(api);
   server.listen(config.port, () => console.log(`애니 서랍 서버: http://localhost:${config.port}`));

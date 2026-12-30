@@ -21,7 +21,7 @@ class InMemoryCardRepository(private val now: () -> Instant = Instant::now) : Ca
         return AnimeCard(
             id = nextId++, source = c.source, sourceId = c.sourceId,
             titleOriginal = c.titleOriginal, titleEnglish = c.titleEnglish, titleKorean = c.titleKorean,
-            posterUrl = c.posterUrl, year = c.year, episodes = c.episodes, synopsis = c.synopsis,
+            posterUrl = c.posterUrl, year = c.year, season = c.season, episodes = c.episodes, synopsis = c.synopsis,
             status = WatchStatus.COMPLETED, rating = null, oneLineReview = null, watchedAt = null,
             createdAt = at, updatedAt = at,
         ).also { cards[it.id] = it }

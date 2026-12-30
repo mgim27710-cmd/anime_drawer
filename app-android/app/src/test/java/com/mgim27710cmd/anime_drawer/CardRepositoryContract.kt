@@ -43,8 +43,8 @@ abstract class CardRepositoryContract {
     }
 
     @Test fun `같은 외부 작품은 한 번만, 직접 입력은 여러 번 담을 수 있다`() = check {
-        val first = create(NewCard("프리렌", source = CardSource.KITSU, sourceId = "46474", year = 2023, episodes = 28))
-        assertEquals(2023 to 28, first.year to first.episodes)
+        val first = create(NewCard("프리렌", source = CardSource.KITSU, sourceId = "46474", year = 2023, season = Season.FALL, episodes = 28))
+        assertEquals(listOf(2023, Season.FALL, 28), listOf(first.year, first.season, first.episodes))
         assertEquals(first.id, fails<DuplicateCardException> { create(NewCard("또", source = CardSource.KITSU, sourceId = "46474")) }.existingId)
         create(NewCard("다른 출처", source = CardSource.JIKAN, sourceId = "46474"))
         create(NewCard("같은 제목"))
@@ -102,7 +102,7 @@ class HttpCardRepositoryTest : CardRepositoryContract() {
 
     override suspend fun open(): CardRepository {
         val token = auth.signUp(email(), "password123")
-        return HttpCardRepository(api, { token }, {})
+        return HttpCardRepository(AuthorizedApi(api, { token }, {}))
     }
 
     @Test fun `가입, 로그인, 로그아웃이 되고 로그아웃한 토큰은 거절된다`() = runBlocking {
@@ -110,13 +110,23 @@ class HttpCardRepositoryTest : CardRepositoryContract() {
         auth.signUp(email, "password123")
         val token = auth.logIn(email, "password123")
         val rejected = mutableListOf<String>()
-        val cards = HttpCardRepository(api, { token }, rejected::add)
+        val cards = HttpCardRepository(AuthorizedApi(api, { token }, rejected::add))
         assertEquals(0, cards.list().size)
         auth.logOut(token)
         val e = runCatching { cards.list() }.exceptionOrNull()
         assertEquals(401, (e as ApiException).status)
         assertEquals(listOf(token), rejected)
         assertEquals("이메일 또는 비밀번호가 맞지 않습니다.", runCatching { auth.logIn(email, "wrong-password") }.exceptionOrNull()?.message)
+    }
+
+    /** 서버가 진짜 Kitsu 에 물어본다. 인터넷이 되는 곳에서만 ANIME_LIVE_SEARCH=1 로 켠다. */
+    @Test fun `작품을 검색해 카드로 담는다`() = runBlocking {
+        assumeTrue("ANIME_LIVE_SEARCH 가 없어 건너뜀", System.getenv("ANIME_LIVE_SEARCH") == "1")
+        val token = auth.signUp(email(), "password123")
+        val authorized = AuthorizedApi(api, { token }, {})
+        val found = HttpAnimeRepository(authorized).search("Sousou no Frieren").first()
+        val card = HttpCardRepository(authorized).create(found.toNewCard())
+        assertEquals(listOf(found.sourceId, found.posterUrl, 2023, Season.FALL), listOf(card.sourceId, card.posterUrl, card.year, card.season))
     }
 
     @Test fun `다른 사용자의 카드는 보이지 않는다`() = runBlocking {

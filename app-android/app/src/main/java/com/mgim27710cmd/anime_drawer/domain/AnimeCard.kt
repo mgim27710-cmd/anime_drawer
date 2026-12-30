@@ -8,6 +8,8 @@ enum class CardSource(val code: String) { MANUAL("manual"), KITSU("kitsu"), JIKA
 
 enum class WatchStatus(val code: String) { WATCHING("watching"), COMPLETED("completed"), WISHLIST("wishlist") }
 
+enum class Season(val code: String) { WINTER("winter"), SPRING("spring"), SUMMER("summer"), FALL("fall") }
+
 data class AnimeCard(
     val id: Int,
     val source: CardSource,
@@ -18,6 +20,7 @@ data class AnimeCard(
     val titleKorean: String?,
     val posterUrl: String?,
     val year: Int?,
+    val season: Season?,
     val episodes: Int?,
     val synopsis: String?,
     val status: WatchStatus,
@@ -41,6 +44,7 @@ data class NewCard(
     val sourceId: String? = null,
     val posterUrl: String? = null,
     val year: Int? = null,
+    val season: Season? = null,
     val episodes: Int? = null,
     val synopsis: String? = null,
 )

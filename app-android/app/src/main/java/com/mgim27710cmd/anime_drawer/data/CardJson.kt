@@ -15,6 +15,7 @@ internal fun JSONObject.toCard() = AnimeCard(
     titleKorean = text("titleKorean"),
     posterUrl = text("posterUrl"),
     year = if (isNull("year")) null else getInt("year"),
+    season = season(),
     episodes = if (isNull("episodes")) null else getInt("episodes"),
     synopsis = text("synopsis"),
     status = getString("status").let { code -> WatchStatus.entries.first { it.code == code } },
@@ -25,6 +26,19 @@ internal fun JSONObject.toCard() = AnimeCard(
     updatedAt = Instant.parse(getString("updatedAt")),
 )
 
+internal fun JSONObject.toAnime() = Anime(
+    source = getString("source").let { code -> CardSource.entries.first { it.code == code } },
+    sourceId = getString("sourceId"),
+    titleOriginal = getString("titleOriginal"),
+    titleEnglish = text("titleEnglish"),
+    titleKorean = text("titleKorean"),
+    posterUrl = text("posterUrl"),
+    year = if (isNull("year")) null else getInt("year"),
+    season = season(),
+    episodes = if (isNull("episodes")) null else getInt("episodes"),
+    synopsis = text("synopsis"),
+)
+
 internal fun NewCard.toJson() = JSONObject()
     .put("source", source.code)
     .putNullable("sourceId", sourceId)
@@ -33,6 +47,7 @@ internal fun NewCard.toJson() = JSONObject()
     .putNullable("titleKorean", titleKorean)
     .putNullable("posterUrl", posterUrl)
     .putNullable("year", year)
+    .putNullable("season", season?.code)
     .putNullable("episodes", episodes)
     .putNullable("synopsis", synopsis)
 
@@ -43,6 +58,9 @@ internal fun CardEdit.toJson() = JSONObject()
     .putNullable("rating", rating)
     .putNullable("oneLineReview", oneLineReview)
     .putNullable("watchedAt", watchedAt?.toString())
+
+/** 서버의 season 은 자유 글자 칸이라, 모르는 값이면 오류 대신 비워 둔다. */
+private fun JSONObject.season(): Season? = text("season")?.let { code -> Season.entries.find { it.code == code } }
 
 private fun JSONObject.text(key: String): String? = if (isNull(key)) null else getString(key)
 

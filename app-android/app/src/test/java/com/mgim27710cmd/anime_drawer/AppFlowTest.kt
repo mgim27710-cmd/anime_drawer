@@ -1,15 +1,17 @@
 package com.mgim27710cmd.anime_drawer
 
 import android.graphics.Bitmap
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.mgim27710cmd.anime_drawer.data.FixedServerAddress
 import com.mgim27710cmd.anime_drawer.data.InMemoryCardRepository
-import com.mgim27710cmd.anime_drawer.domain.Session
-import com.mgim27710cmd.anime_drawer.domain.WatchStatus
+import com.mgim27710cmd.anime_drawer.data.PosterLoader
+import com.mgim27710cmd.anime_drawer.domain.*
 import com.mgim27710cmd.anime_drawer.ui.AppRoot
 import com.mgim27710cmd.anime_drawer.ui.AppTheme
+import com.mgim27710cmd.anime_drawer.ui.LocalPosterLoader
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -19,6 +21,25 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+
+private object FakeAnime : AnimeRepository {
+    private val frieren = Anime(
+        CardSource.KITSU, "46474", "Sousou no Frieren", "Frieren: Beyond Journey's End", null,
+        "https://example.com/p.jpg", 2023, Season.FALL, 28, "The adventure is over but life goes on for an elf mage.",
+    )
+
+    override suspend fun search(query: String) = when (query) {
+        "장애" -> throw AppException("지금은 검색할 수 없어요")
+        "frieren" -> listOf(frieren, frieren.copy(sourceId = "2", titleEnglish = null, titleOriginal = "Sousou no Frieren 2", posterUrl = null, year = 2026, season = null, episodes = null))
+        else -> emptyList()
+    }
+}
+
+private object FakePosters : PosterLoader {
+    private val image = Bitmap.createBitmap(20, 30, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF7FB3A6.toInt()) }
+    override fun cached(url: String) = image
+    override suspend fun load(url: String) = image
+}
 
 /** 메모리 저장소를 끼워 화면 전체 흐름을 확인한다. SCREENSHOT_DIR 을 주면 화면 그림도 남긴다. */
 @RunWith(RobolectricTestRunner::class)
@@ -37,9 +58,35 @@ class AppFlowTest {
 
     private fun tap(text: String) = rule.onNodeWithText(text).performClick()
 
+    private fun searchFor(query: String) {
+        rule.onNodeWithText("작품 제목").performTextReplacement(query)
+        tap("검색")
+    }
+
+    private fun searchAndAdd() {
+        searchFor("없는 작품")
+        rule.onNodeWithText("찾은 작품이 없어요").assertIsDisplayed()
+        searchFor("장애")
+        rule.onNodeWithText("지금은 검색할 수 없어요").assertIsDisplayed()
+        searchFor("frieren")
+        shot("5-search")
+        rule.onNodeWithText("2023년 가을 · 28화").performClick()
+        rule.onNodeWithText("작품 정보: Kitsu").assertIsDisplayed()
+        shot("6-found-card")
+        rule.onNodeWithContentDescription("뒤로").performClick()
+
+        // 같은 작품을 또 고르면 새 카드를 만들지 않고 원래 카드를 연다.
+        rule.onNodeWithContentDescription("카드 추가").performClick()
+        searchFor("frieren")
+        rule.onNodeWithText("2023년 가을 · 28화").performClick()
+        rule.onNodeWithText("작품 정보: Kitsu").assertIsDisplayed()
+        rule.onNodeWithContentDescription("뒤로").performClick()
+        assertEquals(1, runBlocking { cards.list().size })
+    }
+
     @Test fun `로그인부터 카드 추가, 편집, 삭제, 로그아웃까지`() {
-        val container = AppContainer(Session(FakeAuth(), store), cards, FixedServerAddress("http://localhost:3000"), canEditServer = true)
-        rule.setContent { AppTheme { AppRoot(container) } }
+        val container = AppContainer(Session(FakeAuth(), store), cards, FakeAnime, FakePosters, FixedServerAddress("http://localhost:3000"), canEditServer = true)
+        rule.setContent { AppTheme { CompositionLocalProvider(LocalPosterLoader provides FakePosters) { AppRoot(container) } } }
 
         shot("1-login")
         rule.onNodeWithText("이메일").performTextInput("me@example.com")
@@ -51,9 +98,13 @@ class AppFlowTest {
 
         rule.onNodeWithText("서랍이 비어 있어요").assertIsDisplayed()
         rule.onNodeWithContentDescription("카드 추가").performClick()
+        searchAndAdd()
+
+        rule.onNodeWithContentDescription("카드 추가").performClick()
+        tap("직접 입력")
         rule.onNodeWithText("저장").assertIsNotEnabled()
-        rule.onNodeWithText("제목 (필수)").performTextInput("Sousou no Frieren")
-        rule.onNodeWithText("한국어 제목").performTextInput("장송의 프리렌")
+        rule.onNodeWithText("제목 (필수)").performTextInput("Kaguya-sama")
+        rule.onNodeWithText("한국어 제목").performTextInput("카구야 님")
         shot("2-new")
         tap("저장")
 
@@ -66,7 +117,7 @@ class AppFlowTest {
         shot("3-detail")
         rule.onNodeWithText("저장").performScrollTo().performClick()
         rule.onNodeWithText("저장됨").assertExists()
-        val saved = runBlocking { cards.list().single() }
+        val saved = runBlocking { cards.list().first() }
         assertEquals(listOf(4.5, WatchStatus.WATCHING, "여운이 오래 남는다", "2026-12-01"), listOf(saved.rating, saved.status, saved.oneLineReview, saved.watchedAt.toString()))
 
         rule.onNodeWithContentDescription("뒤로").performClick()
@@ -76,7 +127,7 @@ class AppFlowTest {
         rule.onNodeWithText("★ 4.5").performClick()
         rule.onNodeWithText("카드 삭제").performScrollTo().performClick()
         tap("삭제")
-        rule.onNodeWithText("서랍이 비어 있어요").assertIsDisplayed()
+        rule.onNodeWithText("★ 4.5").assertDoesNotExist()
 
         tap("로그아웃")
         rule.onAllNodesWithText("로그아웃")[2].performClick() // 상단 버튼, 제목 다음의 확인 버튼

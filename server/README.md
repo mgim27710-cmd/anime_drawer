@@ -42,9 +42,10 @@ TEST_DATABASE_URL=postgres://user:pass@localhost:5432/anime_test npx jest
 | `GET /cards/:id` | | 200 `{card}` |
 | `PATCH /cards/:id` | 바꿀 칸만 | 200 `{card}` |
 | `DELETE /cards/:id` | | 204 |
+| `GET /anime?q=검색어` | | 200 `{anime}` (최대 20건) |
 
-카드 API 는 `Authorization: Bearer <token>` 필요. 에러는 `{error, message}`:
-400 `validation`, 401 `unauthorized`·`invalid_credentials`, 404 `card_not_found`, 409 `duplicate`(+`existingId`)·`email_taken`.
+카드와 작품 검색 API 는 `Authorization: Bearer <token>` 필요. 에러는 `{error, message}`:
+400 `validation`, 401 `unauthorized`·`invalid_credentials`, 404 `card_not_found`, 503 `search_unavailable`(외부 검색 장애), 409 `duplicate`(+`existingId`)·`email_taken`.
 
 ## 구조
 
@@ -54,6 +55,7 @@ TEST_DATABASE_URL=postgres://user:pass@localhost:5432/anime_test npx jest
 | `src/http/api.ts` | HTTP 와 무관한 요청 처리기. Lambda 로 옮길 때 어댑터만 추가 |
 | `src/http/node-server.ts` | Node `http` 어댑터 |
 | `src/auth/` | 가입·로그인(`AuthService`), scrypt 비밀번호 해시, 세션 토큰 |
+| `src/anime/` | 작품 검색. `AnimeProvider` 계약, `KitsuProvider`, 24시간 캐시, 429 재시도 |
 | `src/cards/` | `PgCardRepository`(앱과 같은 `CardRepository` 계약), 입력 자료형 확인 |
 | `migrations/` | SQL 마이그레이션. 이름 순서대로 한 번씩 적용 |
 

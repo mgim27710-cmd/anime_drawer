@@ -46,7 +46,7 @@ export function createNodeServer(handle: ApiHandler): Server {
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
       const parsed = await readJson(req);
-      ({ status, body } = await handle({ method: req.method ?? 'GET', path: url.pathname, authorization: req.headers.authorization, body: parsed }));
+      ({ status, body } = await handle({ method: req.method ?? 'GET', path: url.pathname, query: url.searchParams, authorization: req.headers.authorization, body: parsed }));
     } catch (e) {
       if (!(e instanceof BodyError)) throw e;
       status = e.status;

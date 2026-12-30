@@ -31,3 +31,4 @@ JDK 17 이상과 Android SDK(`ANDROID_HOME`)가 필요하다. Android Studio는 
 ```
 
 서버를 켜고 `ANIME_SERVER_URL=http://localhost:3000` 을 주면 실제 서버에 붙는 테스트도 함께 돈다. 없으면 건너뛴다.
+`ANIME_LIVE_SEARCH=1` 까지 주면 서버를 거쳐 진짜 Kitsu 검색도 확인한다.

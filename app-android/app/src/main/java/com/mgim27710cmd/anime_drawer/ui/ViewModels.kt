@@ -67,6 +67,52 @@ class CardListViewModel(private val cards: CardReader, private val session: Sess
     }
 }
 
+/** [results] 가 null 이면 아직 검색하지 않은 상태. [openCardId] 가 생기면 그 카드 화면으로 넘어간다. */
+data class SearchState(
+    val query: String = "",
+    val busy: Boolean = false,
+    val results: List<Anime>? = null,
+    val error: String? = null,
+    val openCardId: Int? = null,
+)
+
+class SearchViewModel(private val anime: AnimeRepository, private val cards: CardWriter) : ViewModel() {
+    private val _state = MutableStateFlow(SearchState())
+    val state: StateFlow<SearchState> = _state.asStateFlow()
+
+    fun setQuery(v: String) = _state.update { it.copy(query = v.take(100)) }
+
+    /** 글자를 칠 때마다가 아니라 검색을 눌렀을 때만 찾는다(외부 API 호출을 아낀다). */
+    fun search() {
+        val q = _state.value.query
+        if (q.isNotBlank()) run { _state.update { it.copy(results = anime.search(q)) } }
+    }
+
+    /** 카드로 담고 연다. 이미 담은 작품이면 원래 카드를 연다. */
+    fun add(found: Anime) = run {
+        val id = try {
+            cards.create(found.toNewCard()).id
+        } catch (e: DuplicateCardException) {
+            e.existingId
+        }
+        _state.update { it.copy(openCardId = id) }
+    }
+
+    private fun run(work: suspend () -> Unit) {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            try {
+                work()
+            } catch (e: AppException) {
+                _state.update { it.copy(error = e.message) }
+            } finally {
+                _state.update { it.copy(busy = false) }
+            }
+        }
+    }
+}
+
 data class NewCardState(
     val title: String = "",
     val titleKorean: String = "",

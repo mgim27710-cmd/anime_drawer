@@ -35,7 +35,8 @@ function testServer(now: () => Date = () => new Date()) {
   const repos = new Map<number, InMemoryCardRepository>();
   const api = createApi({
     auth,
-    cardsFor: (id) => repos.get(id) ?? repos.set(id, new InMemoryCardRepository(now)).get(id)!,
+    anime: { search: async () => [] },
+      cardsFor: (id) => repos.get(id) ?? repos.set(id, new InMemoryCardRepository(now)).get(id)!,
   });
   const client = createApiClient('http://test', connect(api));
   return { client, auth: createHttpAuthClient(client) };

@@ -19,11 +19,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mgim27710cmd.anime_drawer.domain.AnimeCard
+import com.mgim27710cmd.anime_drawer.domain.CardSource
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) = TopAppBar(
+internal fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) = TopAppBar(
     title = { Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     navigationIcon = {
         if (onBack != null) TextButton(onBack, Modifier.semantics { contentDescription = "뒤로" }) { Text("←", fontSize = 22.sp) }
@@ -74,7 +75,7 @@ fun CardListScreen(vm: CardListViewModel, onOpen: (Int) -> Unit, onAdd: () -> Un
 @Composable
 private fun CardCell(card: AnimeCard, onClick: () -> Unit) {
     Column(Modifier.clickable(onClick = onClick)) {
-        Poster(card.displayTitle, Modifier.fillMaxWidth())
+        Poster(card.posterUrl, card.displayTitle, Modifier.fillMaxWidth())
         Text(card.displayTitle, Modifier.padding(top = 4.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             card.rating?.let { "★ $it" } ?: card.status.label,
@@ -85,7 +86,7 @@ private fun CardCell(card: AnimeCard, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Centered(content: @Composable ColumnScope.() -> Unit) = Column(
+internal fun Centered(content: @Composable ColumnScope.() -> Unit) = Column(
     Modifier.fillMaxSize().padding(24.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -111,7 +112,7 @@ fun NewCardScreen(vm: NewCardViewModel, onCreated: (Int) -> Unit, onBack: () -> 
     val s by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(s.createdId) { s.createdId?.let(onCreated) }
 
-    Scaffold(topBar = { TopBar("카드 추가", onBack) }) { insets ->
+    Scaffold(topBar = { TopBar("직접 입력", onBack) }) { insets ->
         FormColumn(insets) {
             OutlinedTextField(s.title, vm::setTitle, Modifier.fillMaxWidth(), label = { Text("제목 (필수)") }, singleLine = true)
             OutlinedTextField(s.titleKorean, vm::setTitleKorean, Modifier.fillMaxWidth(), label = { Text("한국어 제목") }, singleLine = true)
@@ -144,10 +145,13 @@ fun CardDetailScreen(vm: CardDetailViewModel, onBack: () -> Unit) {
         }
         FormColumn(insets) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Poster(card.displayTitle, Modifier.width(110.dp))
+                Poster(card.posterUrl, card.displayTitle, Modifier.width(110.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(card.displayTitle, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    if (card.displayTitle != card.titleOriginal) Text(card.titleOriginal, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+                    if (card.displayTitle != card.titleOriginal) Text(card.titleOriginal, color = muted)
+                    airingText(card.year, card.season, card.episodes).let { if (it.isNotEmpty()) Text(it, color = muted) }
+                    if (card.source != CardSource.MANUAL) Text("작품 정보: ${card.source.label}", color = muted, fontSize = 12.sp)
                 }
             }
             FieldLabel("별점")
@@ -167,6 +171,10 @@ fun CardDetailScreen(vm: CardDetailViewModel, onBack: () -> Unit) {
             )
             OutlinedTextField(d.titleOriginal, { v -> vm.edit { copy(titleOriginal = v) } }, Modifier.fillMaxWidth(), label = { Text("제목") }, singleLine = true)
             OutlinedTextField(d.titleKorean, { v -> vm.edit { copy(titleKorean = v) } }, Modifier.fillMaxWidth(), label = { Text("한국어 제목") }, singleLine = true)
+            card.synopsis?.let {
+                FieldLabel("줄거리")
+                Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             s.error?.let { ErrorText(it) }
             Button(vm::save, Modifier.fillMaxWidth().height(50.dp), enabled = s.canSave) { Text(if (s.dirty) "저장" else "저장됨") }
             TextButton({ askDelete = true }, Modifier.fillMaxWidth(), enabled = !s.busy) {

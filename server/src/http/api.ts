@@ -1,5 +1,6 @@
 import { CardNotFoundError, CardValidationError, DuplicateCardError } from '../../../src/domain/card';
 import type { CardRepository } from '../../../src/domain/card-repository';
+import { AnimeSearchUnavailableError, type AnimeProvider } from '../anime/anime-provider';
 import { AuthInputError, EmailTakenError, InvalidCredentialsError, type AuthService } from '../auth/auth-service';
 import type { UserId } from '../auth/auth-store';
 import { parseCardPatch, parseNewCardInput } from '../cards/card-input';
@@ -15,11 +16,12 @@ import { parseCardPatch, parseNewCardInput } from '../cards/card-input';
  *   GET    /cards/:id                        → 200 {card}
  *   PATCH  /cards/:id     CardPatch          → 200 {card}
  *   DELETE /cards/:id                        → 204
+ *   GET    /anime?q=검색어                  → 200 {anime}
  *   GET    /health                           → 200
  *
- * 카드 API 는 Authorization: Bearer <token> 이 필요하다.
+ * 카드와 작품 검색 API 는 Authorization: Bearer <token> 이 필요하다.
  */
-export type ApiRequest = { method: string; path: string; authorization?: string; body?: unknown };
+export type ApiRequest = { method: string; path: string; query?: URLSearchParams; authorization?: string; body?: unknown };
 export type ApiResponse = { status: number; body?: unknown };
 export type ApiHandler = (req: ApiRequest) => Promise<ApiResponse>;
 
@@ -27,8 +29,12 @@ export type ApiDeps = {
   auth: Pick<AuthService, 'signUp' | 'logIn' | 'logOut' | 'authenticate'>;
   /** 로그인한 사용자 몫의 카드 저장소를 만든다. */
   cardsFor: (userId: UserId) => CardRepository;
+  /** 외부 작품 정보 검색. */
+  anime: AnimeProvider;
   log?: (e: unknown) => void;
 };
+
+const MAX_QUERY = 100;
 
 const json = (status: number, body?: unknown): ApiResponse => ({ status, body });
 const error = (status: number, code: string, message: string, extra?: object) => json(status, { error: code, message, ...extra });
@@ -41,7 +47,7 @@ function bearer(header: string | undefined): string | undefined {
 const field = (body: unknown, key: string): unknown =>
   typeof body === 'object' && body !== null ? (body as Record<string, unknown>)[key] : undefined;
 
-export function createApi({ auth, cardsFor, log = console.error }: ApiDeps): ApiHandler {
+export function createApi({ auth, cardsFor, anime, log = console.error }: ApiDeps): ApiHandler {
   async function route(req: ApiRequest): Promise<ApiResponse> {
     const { method, path } = req;
 
@@ -62,6 +68,14 @@ export function createApi({ auth, cardsFor, log = console.error }: ApiDeps): Api
     if (method === 'POST' && path === '/auth/logout') {
       if (token) await auth.logOut(token);
       return json(204);
+    }
+
+    if (path === '/anime') {
+      if (userId === undefined) return error(401, 'unauthorized', '로그인이 필요합니다.');
+      if (method !== 'GET') return error(405, 'method_not_allowed', '지원하지 않는 요청입니다.');
+      const q = req.query?.get('q')?.trim() ?? '';
+      if (q === '' || q.length > MAX_QUERY) return error(400, 'validation', `검색어는 1~${MAX_QUERY}자로 적어 주세요.`);
+      return json(200, { anime: await anime.search(q) });
     }
 
     const cardPath = /^\/cards(?:\/(\d{1,9}))?$/.exec(path);
@@ -100,6 +114,7 @@ export function createApi({ auth, cardsFor, log = console.error }: ApiDeps): Api
       if (e instanceof EmailTakenError) return error(409, 'email_taken', e.message);
       if (e instanceof InvalidCredentialsError) return error(401, 'invalid_credentials', e.message);
       log(e);
+      if (e instanceof AnimeSearchUnavailableError) return error(503, 'search_unavailable', e.message);
       return error(500, 'internal', '서버에서 문제가 생겼습니다.');
     }
   };

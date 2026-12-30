@@ -4,6 +4,7 @@
 import { request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+import { AnimeSearchUnavailableError } from '../anime/anime-provider';
 import { AuthService } from '../auth/auth-service';
 import { ScryptPasswordHasher } from '../auth/password';
 import { PgAuthStore } from '../auth/pg-auth-store';
@@ -18,10 +19,17 @@ describeDb('HTTP API (Node 서버 + PostgreSQL)', () => {
   let server: Server;
   let base: string;
 
+  const anime = {
+    search: async (q: string) => {
+      if (q === '장애') throw new AnimeSearchUnavailableError();
+      return [];
+    },
+  };
+
   beforeAll(async () => {
     const store = new PgAuthStore(db.pool);
     const auth = new AuthService(store, store, new ScryptPasswordHasher({ N: 1024, r: 8, p: 1 }));
-    server = createNodeServer(createApi({ auth, cardsFor: (id) => new PgCardRepository(db.pool, id), log: () => undefined }));
+    server = createNodeServer(createApi({ auth, cardsFor: (id) => new PgCardRepository(db.pool, id), anime, log: () => undefined }));
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
@@ -52,6 +60,16 @@ describeDb('HTTP API (Node 서버 + PostgreSQL)', () => {
     expect(res.status).toBe(201);
     return { email, token: res.body.token as string };
   }
+
+  it('작품 검색은 로그인과 검색어가 필요하고, 외부 장애는 503', async () => {
+    const { token } = await signUp();
+    const search = (q: string, t?: string) => call('GET', `/anime?q=${encodeURIComponent(q)}`, undefined, t);
+    expect((await search('프리렌')).status).toBe(401);
+    expect(await search('프리렌', token)).toEqual({ status: 200, body: { anime: [] } });
+    expect((await search('  ', token)).status).toBe(400);
+    expect((await search('가'.repeat(101), token)).status).toBe(400);
+    expect(await search('장애', token)).toMatchObject({ status: 503, body: { error: 'search_unavailable' } });
+  });
 
   it('가입 → 카드 추가 → 목록 → 수정 → 삭제', async () => {
     const { token } = await signUp();

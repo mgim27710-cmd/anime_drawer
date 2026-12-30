@@ -1,5 +1,6 @@
 import { InMemoryCardRepository } from '../../src/repositories/in-memory-card-repository';
 
+import { createAnimeProvider } from './anime';
 import { AuthService } from './auth/auth-service';
 import { InMemoryAuthStore } from './auth/in-memory-auth-store';
 import { ScryptPasswordHasher } from './auth/password';
@@ -18,6 +19,6 @@ const cardsFor = (userId: UserId) => {
 };
 
 const port = Number(process.env.PORT ?? 3000);
-createNodeServer(createApi({ auth, cardsFor })).listen(port, () =>
+createNodeServer(createApi({ auth, cardsFor, anime: createAnimeProvider() })).listen(port, () =>
   console.log(`애니 서랍 개발 서버(메모리): http://localhost:${port}  - 끄면 데이터가 사라집니다.`),
 );
