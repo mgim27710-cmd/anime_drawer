@@ -3,6 +3,9 @@
 재밌게 본 애니를 카드로 모아 별점과 한 줄 감상을 남기는 개인용 애니 컬렉션 앱.
 이메일로 로그인하고, 카드는 서버(`server/`, PostgreSQL)에 저장한다. SQLite는 쓰지 않는다. 자세한 내용은 `server/README.md`. Android 우선, React Native + Expo SDK 58.
 
+> **앱은 Kotlin(Android 전용)으로 확정했다. 새 앱은 [`app-android/`](app-android/README.md)에서 개발한다.**
+> 아래의 Expo 앱(`src/`)은 이전 버전이다. 단, `src/domain/` 과 `src/repositories/in-memory-card-repository.ts` 는 서버가 함께 쓰고 있어서 지우면 안 된다.
+
 ## 실행 (PC에서)
 
 터미널을 두 개 씁니다. 둘 다 프로젝트 폴더에서 시작합니다.
