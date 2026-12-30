@@ -11,7 +11,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,50 +34,30 @@ internal fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Compo
     actions = actions,
 )
 
+/** 카드 3열 목록. [badge] 가 번호를 주면 고른 카드로 표시한다. */
 @Composable
-fun CardListScreen(vm: CardListViewModel, onOpen: (Int) -> Unit, onAdd: () -> Unit) {
-    val s by vm.state.collectAsStateWithLifecycle()
-    var askLogOut by remember { mutableStateOf(false) }
-    LaunchedEffect(vm) { vm.load() } // 추가·편집하고 돌아올 때마다 다시 읽는다.
-
-    Scaffold(
-        topBar = { TopBar("애니 서랍") { TextButton({ askLogOut = true }) { Text("로그아웃") } } },
-        floatingActionButton = {
-            FloatingActionButton(onAdd, Modifier.semantics { contentDescription = "카드 추가" }) { Text("＋", fontSize = 24.sp) }
-        },
-    ) { insets ->
-        Column(Modifier.fillMaxSize().padding(insets)) {
-            s.error?.let {
-                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    ErrorText(it)
-                    TextButton(vm::load) { Text("다시 시도") }
-                }
-            }
-            val cards = s.cards
-            when {
-                cards == null -> if (s.error == null) Centered { CircularProgressIndicator() }
-                cards.isEmpty() -> Centered {
-                    Text("서랍이 비어 있어요", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Text("아래 + 버튼으로 첫 카드를 만들어 보세요.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                else -> LazyVerticalGrid(
-                    GridCells.Fixed(3),
-                    contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    items(cards, key = AnimeCard::id) { CardCell(it) { onOpen(it.id) } }
-                }
-            }
-        }
+internal fun CardGrid(cards: List<AnimeCard>, onClick: (Int) -> Unit, badge: (AnimeCard) -> Int? = { null }) {
+    LazyVerticalGrid(
+        GridCells.Fixed(3),
+        contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        items(cards, key = AnimeCard::id) { CardCell(it, badge(it)) { onClick(it.id) } }
     }
-    if (askLogOut) ConfirmDialog("로그아웃", "이 기기에서 로그아웃할까요?", "로그아웃", vm::logOut) { askLogOut = false }
 }
 
 @Composable
-private fun CardCell(card: AnimeCard, onClick: () -> Unit) {
-    Column(Modifier.clickable(onClick = onClick)) {
-        Poster(card.posterUrl, card.displayTitle, Modifier.fillMaxWidth())
+private fun CardCell(card: AnimeCard, badge: Int?, onClick: () -> Unit) {
+    Column(Modifier.clickable(onClick = onClick).semantics { if (badge != null) selected = true }) {
+        Box {
+            Poster(card.posterUrl, card.displayTitle, Modifier.fillMaxWidth().alpha(if (badge != null) 0.6f else 1f))
+            if (badge != null) {
+                Badge(Modifier.align(Alignment.TopEnd).padding(6.dp), containerColor = MaterialTheme.colorScheme.primary) {
+                    Text("$badge", Modifier.padding(4.dp), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
         Text(card.displayTitle, Modifier.padding(top = 4.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             card.rating?.let { "★ $it" } ?: card.status.label,
@@ -83,6 +65,13 @@ private fun CardCell(card: AnimeCard, onClick: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+@Composable
+internal fun EmptyMessage(title: String, body: String, action: @Composable () -> Unit = {}) = Centered {
+    Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+    Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    action()
 }
 
 @Composable

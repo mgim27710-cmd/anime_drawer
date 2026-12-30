@@ -9,6 +9,7 @@ import { AuthService } from '../auth/auth-service';
 import { ScryptPasswordHasher } from '../auth/password';
 import { PgAuthStore } from '../auth/pg-auth-store';
 import { PgCardRepository } from '../cards/pg-card-repository';
+import { PgCollectionRepository } from '../collections/pg-collection-repository';
 import { describeDb, uniqueEmail, useTestPool } from '../test-support/test-db';
 
 import { createApi } from './api';
@@ -29,7 +30,7 @@ describeDb('HTTP API (Node 서버 + PostgreSQL)', () => {
   beforeAll(async () => {
     const store = new PgAuthStore(db.pool);
     const auth = new AuthService(store, store, new ScryptPasswordHasher({ N: 1024, r: 8, p: 1 }));
-    server = createNodeServer(createApi({ auth, cardsFor: (id) => new PgCardRepository(db.pool, id), anime, log: () => undefined }));
+    server = createNodeServer(createApi({ auth, cardsFor: (id) => new PgCardRepository(db.pool, id), collectionsFor: (id) => new PgCollectionRepository(db.pool, id), anime, log: () => undefined }));
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
@@ -85,6 +86,28 @@ describeDb('HTTP API (Node 서버 + PostgreSQL)', () => {
 
     expect((await call('DELETE', `/cards/${id}`, undefined, token)).status).toBe(204);
     expect((await call('GET', `/cards/${id}`, undefined, token)).status).toBe(404);
+  });
+
+  it('컬렉션 만들기 → 담기 → 이름 변경 → 삭제', async () => {
+    const { token } = await signUp();
+    const card = (await call('POST', '/cards', { titleOriginal: 'x' }, token)).body.card.id;
+    const made = await call('POST', '/collections', { name: '인생 애니' }, token);
+    expect(made).toMatchObject({ status: 201, body: { collection: { name: '인생 애니', cardIds: [] } } });
+    const url = `/collections/${made.body.collection.id}`;
+
+    expect((await call('PUT', `${url}/cards`, { cardIds: [card] }, token)).body.collection.cardIds).toEqual([card]);
+    expect((await call('PATCH', url, { name: '최고작' }, token)).body.collection).toMatchObject({ name: '최고작', cardIds: [card] });
+    expect((await call('GET', '/collections', undefined, token)).body.collections).toHaveLength(1);
+
+    expect((await call('PUT', `${url}/cards`, { cardIds: ['1'] }, token)).status).toBe(400);
+    expect((await call('PUT', `${url}/cards`, undefined, token)).status).toBe(400);
+    expect((await call('POST', '/collections', { name: 3 }, token)).status).toBe(400);
+    expect((await call('GET', `${url}/cards`, undefined, token)).status).toBe(405);
+    expect((await call('GET', '/collections')).status).toBe(401);
+    expect((await call('PATCH', url, { name: 'x' }, (await signUp()).token)).body.error).toBe('collection_not_found');
+
+    expect((await call('DELETE', url, undefined, token)).status).toBe(204);
+    expect((await call('PATCH', url, { name: 'x' }, token)).status).toBe(404);
   });
 
   it('토큰이 없거나 틀리면 401', async () => {

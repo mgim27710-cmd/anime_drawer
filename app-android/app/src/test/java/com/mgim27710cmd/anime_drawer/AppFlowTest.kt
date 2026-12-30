@@ -7,13 +7,17 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.mgim27710cmd.anime_drawer.data.FixedServerAddress
 import com.mgim27710cmd.anime_drawer.data.InMemoryCardRepository
+import com.mgim27710cmd.anime_drawer.data.InMemoryCollectionRepository
 import com.mgim27710cmd.anime_drawer.data.PosterLoader
 import com.mgim27710cmd.anime_drawer.domain.*
 import com.mgim27710cmd.anime_drawer.ui.AppRoot
 import com.mgim27710cmd.anime_drawer.ui.AppTheme
+import com.mgim27710cmd.anime_drawer.ui.CollectionViewModel
+import com.mgim27710cmd.anime_drawer.ui.HomeViewModel
 import com.mgim27710cmd.anime_drawer.ui.LocalPosterLoader
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,7 +89,7 @@ class AppFlowTest {
     }
 
     @Test fun `로그인부터 카드 추가, 편집, 삭제, 로그아웃까지`() {
-        val container = AppContainer(Session(FakeAuth(), store), cards, FakeAnime, FakePosters, FixedServerAddress("http://localhost:3000"), canEditServer = true)
+        val container = AppContainer(Session(FakeAuth(), store), cards, InMemoryCollectionRepository(cards), FakeAnime, FakePosters, FixedServerAddress("http://localhost:3000"), canEditServer = true)
         rule.setContent { AppTheme { CompositionLocalProvider(LocalPosterLoader provides FakePosters) { AppRoot(container) } } }
 
         shot("1-login")
@@ -133,5 +137,99 @@ class AppFlowTest {
         rule.onAllNodesWithText("로그아웃")[2].performClick() // 상단 버튼, 제목 다음의 확인 버튼
         rule.onNodeWithText("내 서랍 열기").assertIsDisplayed()
         assertEquals(null, store.saved)
+    }
+
+    @Test fun `컬렉션을 만들어 담고, 순서를 바꾸고, 카드 목록을 거른다`() {
+        runBlocking {
+            for (t in listOf("가", "나", "다")) {
+                val c = cards.create(NewCard(t, posterUrl = "https://example.com/$t.jpg".takeIf { t != "나" }))
+                cards.update(c.id, c.toEdit().copy(rating = if (t == "나") null else 4.5))
+            }
+        }
+        store.saved = "t"
+        val collections = InMemoryCollectionRepository(cards)
+        val container = AppContainer(Session(FakeAuth(), store), cards, collections, FakeAnime, FakePosters, FixedServerAddress("http://x"), canEditServer = false)
+        rule.setContent { AppTheme { CompositionLocalProvider(LocalPosterLoader provides FakePosters) { AppRoot(container) } } }
+        fun saved() = runBlocking { collections.list().single() }
+
+        tap("컬렉션")
+        rule.onNodeWithText("컬렉션이 없어요").assertIsDisplayed()
+        rule.onNodeWithContentDescription("컬렉션 만들기").assertIsDisplayed()
+        // 입력칸이 있는 대화창을 띄우면 Robolectric 이 멈춰서(기본 입력칸도 같다) 저장소로 만들고 다시 들어온다.
+        runBlocking { collections.create("인생 애니") }
+        tap("카드")
+        rule.onNodeWithContentDescription("카드 추가").performClick()
+        rule.onNodeWithContentDescription("뒤로").performClick()
+        tap("컬렉션")
+        tap("인생 애니")
+
+        tap("카드 고르기")
+        tap("다")
+        tap("가")
+        tap("나")
+        tap("나") // 다시 누르면 빠진다
+        shot("7-pick")
+        tap("저장")
+        assertEquals(listOf(3, 1), saved().cardIds)
+
+        // 저장하지 않고 뒤로 가면 원래대로다.
+        rule.onNodeWithContentDescription("더 보기").performClick()
+        tap("순서 바꾸기")
+        rule.onNodeWithContentDescription("가 앞으로").performClick()
+        rule.onNodeWithContentDescription("뒤로").performClick()
+        assertEquals(listOf(3, 1), saved().cardIds)
+
+        rule.onNodeWithContentDescription("더 보기").performClick()
+        tap("순서 바꾸기")
+        rule.onNodeWithContentDescription("가 앞으로").performClick()
+        shot("8-order")
+        tap("저장")
+        assertEquals(listOf(1, 3), saved().cardIds)
+
+        // 컬렉션에서 카드를 열었다가 뒤로 가면 컬렉션으로, 한 번 더 가면 컬렉션 탭으로 돌아온다.
+        tap("다")
+        rule.onNodeWithContentDescription("뒤로").performClick()
+        rule.onNodeWithText("인생 애니").assertIsDisplayed()
+        rule.onNodeWithContentDescription("뒤로").performClick()
+        rule.onNodeWithText("2장").assertIsDisplayed()
+        shot("9-collections")
+
+        tap("카드")
+        tap("컬렉션 ▾")
+        rule.onNode(hasText("인생 애니") and hasClickAction()).performClick()
+        rule.onNodeWithText("나").assertDoesNotExist()
+        shot("10-filter")
+        rule.onNodeWithText("내 카드에서 제목 찾기").performTextInput("없음")
+        tap("필터 풀기")
+        rule.onAllNodesWithText("나").onFirst().assertIsDisplayed()
+
+        tap("컬렉션")
+        tap("인생 애니")
+        rule.onNodeWithContentDescription("더 보기").performClick()
+        tap("컬렉션 삭제")
+        tap("삭제")
+        rule.onNodeWithText("컬렉션이 없어요").assertIsDisplayed()
+        assertEquals(3, runBlocking { cards.list().size })
+    }
+
+    /** 화면 테스트로 못 여는 이름 입력 뒤의 동작을 ViewModel 로 확인한다. */
+    @Test fun `컬렉션 만들기와 이름 바꾸기, 오류 안내`() {
+        val collections = InMemoryCollectionRepository(cards)
+        val home = HomeViewModel(cards, collections, Session(FakeAuth(), store))
+        home.load()
+        home.createCollection(" 올해 최고작 ")
+        rule.waitForIdle()
+        val id = home.state.value.createdCollectionId!!
+        assertEquals("올해 최고작", home.state.value.collections.single().name)
+
+        val vm = CollectionViewModel(cards, collections, id)
+        vm.load()
+        vm.rename("인생 애니")
+        rule.waitForIdle()
+        assertEquals("인생 애니", vm.state.value.collection?.name)
+        vm.rename("  ")
+        rule.waitForIdle()
+        assertEquals("인생 애니", vm.state.value.collection?.name)
+        assertNotNull(vm.state.value.error)
     }
 }

@@ -4,6 +4,7 @@ import android.app.Application
 import com.mgim27710cmd.anime_drawer.data.*
 import com.mgim27710cmd.anime_drawer.domain.AnimeRepository
 import com.mgim27710cmd.anime_drawer.domain.CardRepository
+import com.mgim27710cmd.anime_drawer.domain.CollectionRepository
 import com.mgim27710cmd.anime_drawer.domain.ServerAddress
 import com.mgim27710cmd.anime_drawer.domain.Session
 import java.io.File
@@ -12,6 +13,7 @@ import java.io.File
 class AppContainer(
     val session: Session,
     val cards: CardRepository,
+    val collections: CollectionRepository,
     val anime: AnimeRepository,
     val posters: PosterLoader,
     val server: ServerAddress,
@@ -28,6 +30,7 @@ class AnimeDrawerApp : Application() {
         AppContainer(
             session = session,
             cards = HttpCardRepository(authorized),
+            collections = HttpCollectionRepository(authorized),
             anime = HttpAnimeRepository(authorized),
             posters = CachingPosterLoader(File(cacheDir, "posters")),
             server = server,

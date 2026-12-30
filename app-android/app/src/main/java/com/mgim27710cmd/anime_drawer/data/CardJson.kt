@@ -39,6 +39,11 @@ internal fun JSONObject.toAnime() = Anime(
     synopsis = text("synopsis"),
 )
 
+internal fun JSONObject.toCollection(): CardCollection {
+    val ids = getJSONArray("cardIds")
+    return CardCollection(getInt("id"), getString("name"), List(ids.length(), ids::getInt))
+}
+
 internal fun NewCard.toJson() = JSONObject()
     .put("source", source.code)
     .putNullable("sourceId", sourceId)

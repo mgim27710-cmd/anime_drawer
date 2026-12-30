@@ -5,6 +5,7 @@ import { AuthService } from './auth/auth-service';
 import { ScryptPasswordHasher } from './auth/password';
 import { PgAuthStore } from './auth/pg-auth-store';
 import { PgCardRepository } from './cards/pg-card-repository';
+import { PgCollectionRepository } from './collections/pg-collection-repository';
 import { loadConfig } from './config';
 import { migrate } from './db/migrate';
 import { createApi } from './http/api';
@@ -18,7 +19,12 @@ async function main() {
 
   const store = new PgAuthStore(pool);
   const auth = new AuthService(store, store, new ScryptPasswordHasher());
-  const api = createApi({ auth, cardsFor: (userId) => new PgCardRepository(pool, userId), anime: createAnimeProvider() });
+  const api = createApi({
+    auth,
+    cardsFor: (userId) => new PgCardRepository(pool, userId),
+    collectionsFor: (userId) => new PgCollectionRepository(pool, userId),
+    anime: createAnimeProvider(),
+  });
 
   const server = createNodeServer(api);
   server.listen(config.port, () => console.log(`애니 서랍 서버: http://localhost:${config.port}`));

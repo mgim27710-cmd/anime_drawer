@@ -8,7 +8,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mgim27710cmd.anime_drawer.data.PosterLoader
+import com.mgim27710cmd.anime_drawer.domain.CardCollection
 import com.mgim27710cmd.anime_drawer.domain.CardSource
 import com.mgim27710cmd.anime_drawer.domain.Season
 import com.mgim27710cmd.anime_drawer.domain.WatchStatus
@@ -147,6 +151,21 @@ fun StatusPicker(value: WatchStatus, onChange: (WatchStatus) -> Unit) {
 @Composable
 fun FieldLabel(text: String) =
     Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+
+/** 컬렉션 이름을 묻는 창. */
+@Composable
+fun NameDialog(title: String, initial: String, action: String, onDone: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(name, { name = it.take(CardCollection.MAX_NAME) }, label = { Text("컬렉션 이름") }, singleLine = true)
+        },
+        confirmButton = { TextButton({ onDismiss(); onDone(name) }, enabled = name.isNotBlank()) { Text(action) } },
+        dismissButton = { TextButton(onDismiss) { Text("취소") } },
+    )
+}
 
 @Composable
 fun ConfirmDialog(title: String, body: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit) = AlertDialog(

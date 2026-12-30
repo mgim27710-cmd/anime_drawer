@@ -44,29 +44,6 @@ class LoginViewModel(private val session: Session) : ViewModel() {
     }
 }
 
-/** [cards] 가 null 이면 아직 한 번도 못 읽은 상태. */
-data class CardListState(val cards: List<AnimeCard>? = null, val error: String? = null)
-
-/** 목록은 읽기만 하므로 [CardReader] 에만 의존한다. */
-class CardListViewModel(private val cards: CardReader, private val session: Session) : ViewModel() {
-    private val _state = MutableStateFlow(CardListState())
-    val state: StateFlow<CardListState> = _state.asStateFlow()
-
-    fun load() {
-        viewModelScope.launch {
-            try {
-                _state.value = CardListState(cards.list())
-            } catch (e: AppException) {
-                _state.update { it.copy(error = e.message) }
-            }
-        }
-    }
-
-    fun logOut() {
-        viewModelScope.launch { session.logOut() }
-    }
-}
-
 /** [results] 가 null 이면 아직 검색하지 않은 상태. [openCardId] 가 생기면 그 카드 화면으로 넘어간다. */
 data class SearchState(
     val query: String = "",

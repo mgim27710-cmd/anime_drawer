@@ -1,20 +1,16 @@
 package com.mgim27710cmd.anime_drawer.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mgim27710cmd.anime_drawer.AppContainer
 
-private const val LIST = 0
-private const val NEW = -1
-private const val SEARCH = -2
-
-/**
- * 화면이 몇 개뿐이라 이동 라이브러리 없이 번호 하나로 다룬다(0 목록, -1 직접 입력, -2 검색, 양수 카드 번호).
- * ViewModel 은 화면을 열 때마다 새 이름(visit)으로 만들어서, 앞서 보던 내용이나 다른 계정의 카드가 남지 않게 한다.
- */
+/** 로그인 여부와 지금 화면에 맞춰 화면을 고른다. ViewModel 은 이름에 토큰을 넣어 다른 계정의 내용이 남지 않게 한다. */
 @Composable
 fun AppRoot(container: AppContainer) {
     val token by container.session.token.collectAsStateWithLifecycle()
@@ -24,36 +20,40 @@ fun AppRoot(container: AppContainer) {
     }
 
     key(token) {
-        var screen by rememberSaveable { mutableIntStateOf(LIST) }
-        var visit by rememberSaveable { mutableIntStateOf(0) }
-        val open = { next: Int ->
-            visit++
-            screen = next
-        }
-        BackHandler(enabled = screen != LIST) { open(LIST) }
+        val nav = rememberSaveable(saver = Navigator.Saver) { Navigator() }
+        val holder = rememberSaveableStateHolder()
+        BackHandler(enabled = nav.canGoBack, onBack = nav::back)
 
-        when (screen) {
-            LIST -> CardListScreen(
-                viewModel(key = "list-$token") { CardListViewModel(container.cards, container.session) },
-                onOpen = open,
-                onAdd = { open(SEARCH) },
-            )
-            SEARCH -> SearchScreen(
-                viewModel(key = "search-$token-$visit") { SearchViewModel(container.anime, container.cards) },
-                onOpenCard = open,
-                onManual = { open(NEW) },
-                onBack = { open(LIST) },
-            )
-            NEW -> NewCardScreen(
-                viewModel(key = "new-$token-$visit") { NewCardViewModel(container.cards) },
-                onCreated = open,
-                onBack = { open(LIST) },
-            )
-            else -> {
-                val id = screen
-                CardDetailScreen(
-                    viewModel(key = "card-$token-$visit") { CardDetailViewModel(container.cards, id) },
-                    onBack = { open(LIST) },
+        val screen = nav.current
+        val vmKey = "$token-${screen.key}"
+        // 뒤로 돌아왔을 때 보던 탭과 스크롤 위치가 그대로 있게 한다.
+        holder.SaveableStateProvider(screen.key) {
+            when (screen.route) {
+                Route.HOME -> HomeScreen(
+                    viewModel(key = vmKey) { HomeViewModel(container.cards, container.collections, container.session) },
+                    onOpenCard = { nav.open(Route.CARD, it) },
+                    onAddCard = { nav.open(Route.SEARCH) },
+                    onOpenCollection = { nav.open(Route.COLLECTION, it) },
+                )
+                Route.SEARCH -> SearchScreen(
+                    viewModel(key = vmKey) { SearchViewModel(container.anime, container.cards) },
+                    onOpenCard = { nav.replace(Route.CARD, it) },
+                    onManual = { nav.replace(Route.NEW_CARD) },
+                    onBack = nav::back,
+                )
+                Route.NEW_CARD -> NewCardScreen(
+                    viewModel(key = vmKey) { NewCardViewModel(container.cards) },
+                    onCreated = { nav.replace(Route.CARD, it) },
+                    onBack = nav::back,
+                )
+                Route.CARD -> CardDetailScreen(
+                    viewModel(key = vmKey) { CardDetailViewModel(container.cards, screen.id) },
+                    onBack = nav::back,
+                )
+                Route.COLLECTION -> CollectionScreen(
+                    viewModel(key = vmKey) { CollectionViewModel(container.cards, container.collections, screen.id) },
+                    onOpenCard = { nav.open(Route.CARD, it) },
+                    onBack = nav::back,
                 )
             }
         }

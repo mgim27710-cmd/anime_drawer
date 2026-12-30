@@ -35,6 +35,9 @@ function testServer(now: () => Date = () => new Date()) {
   const repos = new Map<number, InMemoryCardRepository>();
   const api = createApi({
     auth,
+    collectionsFor: () => {
+      throw new Error('이 테스트에서는 안 쓴다');
+    },
     anime: { search: async () => [] },
       cardsFor: (id) => repos.get(id) ?? repos.set(id, new InMemoryCardRepository(now)).get(id)!,
   });

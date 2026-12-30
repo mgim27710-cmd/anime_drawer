@@ -13,21 +13,21 @@ import java.net.http.HttpResponse.BodyHandlers
 import java.time.LocalDate
 import java.util.UUID
 
+internal suspend inline fun <reified E : Throwable> fails(crossinline block: suspend () -> Unit): E {
+    try {
+        block()
+    } catch (e: Throwable) {
+        if (e is E) return e
+        throw e
+    }
+    throw AssertionError("${E::class.simpleName} 가 나야 하는데 성공했다")
+}
+
 /** 모든 CardRepository 구현이 통과해야 하는 테스트(리스코프 교체 원칙 검사). */
 abstract class CardRepositoryContract {
     abstract suspend fun open(): CardRepository
 
     private fun check(test: suspend CardRepository.() -> Unit) = runBlocking { open().test() }
-
-    private suspend inline fun <reified E : Throwable> fails(crossinline block: suspend () -> Unit): E {
-        try {
-            block()
-        } catch (e: Throwable) {
-            if (e is E) return e
-            throw e
-        }
-        throw AssertionError("${E::class.simpleName} 가 나야 하는데 성공했다")
-    }
 
     @Test fun `직접 입력 카드를 만들고 기본값을 채운다`() = check {
         val c = create(NewCard("  장송의 프리렌 ", titleKorean = " ", sourceId = "무시됨"))
@@ -89,28 +89,32 @@ class InMemoryCardRepositoryTest : CardRepositoryContract() {
     override suspend fun open() = InMemoryCardRepository()
 }
 
-/** 실제 서버에 붙어 같은 약속을 확인한다. ANIME_SERVER_URL 이 없으면 건너뛴다. 테스트마다 새 계정을 쓴다. */
-class HttpCardRepositoryTest : CardRepositoryContract() {
-    private val auth by lazy { HttpAuthRepository(api) }
-    private val api by lazy {
-        val url = System.getenv("ANIME_SERVER_URL").orEmpty()
-        assumeTrue("ANIME_SERVER_URL 이 없어 건너뜀", url.isNotEmpty())
-        ApiClient(FixedServerAddress(url), JdkTransport)
-    }
+/** 테스트용 새 계정으로 실제 서버에 붙는다. ANIME_SERVER_URL 이 없으면 테스트를 건너뛴다. */
+internal object TestServer {
+    val api by lazy { ApiClient(FixedServerAddress(System.getenv("ANIME_SERVER_URL").orEmpty()), JdkTransport) }
+    val auth by lazy { HttpAuthRepository(api) }
 
-    private fun email() = "t-${UUID.randomUUID()}@example.com"
+    fun email() = "t-${UUID.randomUUID()}@example.com"
 
-    override suspend fun open(): CardRepository {
+    suspend fun newUser(): AuthorizedApi {
+        assumeTrue("ANIME_SERVER_URL 이 없어 건너뜀", !System.getenv("ANIME_SERVER_URL").isNullOrEmpty())
         val token = auth.signUp(email(), "password123")
-        return HttpCardRepository(AuthorizedApi(api, { token }, {}))
+        return AuthorizedApi(api, { token }, {})
     }
+}
+
+/** 실제 서버에 붙어 같은 약속을 확인한다. */
+class HttpCardRepositoryTest : CardRepositoryContract() {
+    override suspend fun open(): CardRepository = HttpCardRepository(TestServer.newUser())
 
     @Test fun `가입, 로그인, 로그아웃이 되고 로그아웃한 토큰은 거절된다`() = runBlocking {
-        val email = email()
+        TestServer.newUser() // 서버가 없으면 여기서 건너뛴다.
+        val auth = TestServer.auth
+        val email = TestServer.email()
         auth.signUp(email, "password123")
         val token = auth.logIn(email, "password123")
         val rejected = mutableListOf<String>()
-        val cards = HttpCardRepository(AuthorizedApi(api, { token }, rejected::add))
+        val cards = HttpCardRepository(AuthorizedApi(TestServer.api, { token }, rejected::add))
         assertEquals(0, cards.list().size)
         auth.logOut(token)
         val e = runCatching { cards.list() }.exceptionOrNull()
@@ -122,8 +126,7 @@ class HttpCardRepositoryTest : CardRepositoryContract() {
     /** 서버가 진짜 Kitsu 에 물어본다. 인터넷이 되는 곳에서만 ANIME_LIVE_SEARCH=1 로 켠다. */
     @Test fun `작품을 검색해 카드로 담는다`() = runBlocking {
         assumeTrue("ANIME_LIVE_SEARCH 가 없어 건너뜀", System.getenv("ANIME_LIVE_SEARCH") == "1")
-        val token = auth.signUp(email(), "password123")
-        val authorized = AuthorizedApi(api, { token }, {})
+        val authorized = TestServer.newUser()
         val found = HttpAnimeRepository(authorized).search("Sousou no Frieren").first()
         val card = HttpCardRepository(authorized).create(found.toNewCard())
         assertEquals(listOf(found.sourceId, found.posterUrl, 2023, Season.FALL), listOf(card.sourceId, card.posterUrl, card.year, card.season))

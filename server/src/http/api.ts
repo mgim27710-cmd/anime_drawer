@@ -4,6 +4,10 @@ import { AnimeSearchUnavailableError, type AnimeProvider } from '../anime/anime-
 import { AuthInputError, EmailTakenError, InvalidCredentialsError, type AuthService } from '../auth/auth-service';
 import type { UserId } from '../auth/auth-store';
 import { parseCardPatch, parseNewCardInput } from '../cards/card-input';
+import { CollectionInputError, CollectionNotFoundError, type CollectionRepository } from '../collections/collection';
+
+import { collectionRoutes } from './collection-routes';
+import { error, field, json, methodNotAllowed, type ApiResponse } from './response';
 
 /**
  * HTTP 와 무관한 요청 처리기. Node http 서버든 AWS Lambda 든 이 함수 앞에 얇은 어댑터만 붙이면 된다.
@@ -16,19 +20,24 @@ import { parseCardPatch, parseNewCardInput } from '../cards/card-input';
  *   GET    /cards/:id                        → 200 {card}
  *   PATCH  /cards/:id     CardPatch          → 200 {card}
  *   DELETE /cards/:id                        → 204
+ *   GET    /collections                      → 200 {collections}
+ *   POST   /collections   {name}             → 201 {collection}
+ *   PATCH  /collections/:id {name}           → 200 {collection}
+ *   DELETE /collections/:id                  → 204
+ *   PUT    /collections/:id/cards {cardIds}  → 200 {collection}
  *   GET    /anime?q=검색어                  → 200 {anime}
  *   GET    /health                           → 200
  *
- * 카드와 작품 검색 API 는 Authorization: Bearer <token> 이 필요하다.
+ * 카드, 컬렉션, 작품 검색 API 는 Authorization: Bearer <token> 이 필요하다.
  */
 export type ApiRequest = { method: string; path: string; query?: URLSearchParams; authorization?: string; body?: unknown };
-export type ApiResponse = { status: number; body?: unknown };
 export type ApiHandler = (req: ApiRequest) => Promise<ApiResponse>;
 
 export type ApiDeps = {
   auth: Pick<AuthService, 'signUp' | 'logIn' | 'logOut' | 'authenticate'>;
   /** 로그인한 사용자 몫의 카드 저장소를 만든다. */
   cardsFor: (userId: UserId) => CardRepository;
+  collectionsFor: (userId: UserId) => CollectionRepository;
   /** 외부 작품 정보 검색. */
   anime: AnimeProvider;
   log?: (e: unknown) => void;
@@ -36,18 +45,12 @@ export type ApiDeps = {
 
 const MAX_QUERY = 100;
 
-const json = (status: number, body?: unknown): ApiResponse => ({ status, body });
-const error = (status: number, code: string, message: string, extra?: object) => json(status, { error: code, message, ...extra });
-
 function bearer(header: string | undefined): string | undefined {
   const m = /^Bearer\s+(\S+)$/i.exec(header ?? '');
   return m?.[1];
 }
 
-const field = (body: unknown, key: string): unknown =>
-  typeof body === 'object' && body !== null ? (body as Record<string, unknown>)[key] : undefined;
-
-export function createApi({ auth, cardsFor, anime, log = console.error }: ApiDeps): ApiHandler {
+export function createApi({ auth, cardsFor, collectionsFor, anime, log = console.error }: ApiDeps): ApiHandler {
   async function route(req: ApiRequest): Promise<ApiResponse> {
     const { method, path } = req;
 
@@ -72,10 +75,16 @@ export function createApi({ auth, cardsFor, anime, log = console.error }: ApiDep
 
     if (path === '/anime') {
       if (userId === undefined) return error(401, 'unauthorized', '로그인이 필요합니다.');
-      if (method !== 'GET') return error(405, 'method_not_allowed', '지원하지 않는 요청입니다.');
+      if (method !== 'GET') return methodNotAllowed();
       const q = req.query?.get('q')?.trim() ?? '';
       if (q === '' || q.length > MAX_QUERY) return error(400, 'validation', `검색어는 1~${MAX_QUERY}자로 적어 주세요.`);
       return json(200, { anime: await anime.search(q) });
+    }
+
+    if (path.startsWith('/collections')) {
+      if (userId === undefined) return error(401, 'unauthorized', '로그인이 필요합니다.');
+      const res = await collectionRoutes(req, () => collectionsFor(userId));
+      if (res) return res;
     }
 
     const cardPath = /^\/cards(?:\/(\d{1,9}))?$/.exec(path);
@@ -99,7 +108,7 @@ export function createApi({ auth, cardsFor, anime, log = console.error }: ApiDep
         return json(204);
       }
     }
-    return error(405, 'method_not_allowed', '지원하지 않는 요청입니다.');
+    return methodNotAllowed();
   }
 
   return async (req) => {
@@ -110,6 +119,8 @@ export function createApi({ auth, cardsFor, anime, log = console.error }: ApiDep
       if (e instanceof CardNotFoundError) return error(404, 'card_not_found', e.message);
       if (e instanceof CardValidationError) return error(400, 'validation', e.message);
       if (e instanceof DuplicateCardError) return error(409, 'duplicate', e.message, { existingId: e.existingId });
+      if (e instanceof CollectionInputError) return error(400, 'validation', e.message);
+      if (e instanceof CollectionNotFoundError) return error(404, 'collection_not_found', e.message);
       if (e instanceof AuthInputError) return error(400, 'validation', e.message);
       if (e instanceof EmailTakenError) return error(409, 'email_taken', e.message);
       if (e instanceof InvalidCredentialsError) return error(401, 'invalid_credentials', e.message);

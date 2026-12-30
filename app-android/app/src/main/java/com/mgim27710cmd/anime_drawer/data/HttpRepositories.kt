@@ -1,6 +1,7 @@
 package com.mgim27710cmd.anime_drawer.data
 
 import com.mgim27710cmd.anime_drawer.domain.*
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 
@@ -74,6 +75,38 @@ class HttpCardRepository(private val api: AuthorizedApi) : CardRepository {
                 "card_not_found" -> CardNotFoundException()
                 else -> e
             }
+        }
+    }
+}
+
+/** 서버에 컬렉션을 저장한다. */
+class HttpCollectionRepository(private val api: AuthorizedApi) : CollectionRepository {
+    override suspend fun list(): List<CardCollection> {
+        val found = send("GET", "/collections").getJSONArray("collections")
+        return List(found.length()) { found.getJSONObject(it).toCollection() }
+    }
+
+    override suspend fun create(name: String) = one("POST", "/collections", JSONObject().put("name", name))
+
+    override suspend fun rename(id: Int, name: String) = one("PATCH", "/collections/$id", JSONObject().put("name", name))
+
+    override suspend fun setCards(id: Int, cardIds: List<Int>) =
+        one("PUT", "/collections/$id/cards", JSONObject().put("cardIds", JSONArray(cardIds)))
+
+    override suspend fun delete(id: Int) {
+        send("DELETE", "/collections/$id")
+    }
+
+    private suspend fun one(method: String, path: String, body: JSONObject) =
+        send(method, path, body).getJSONObject("collection").toCollection()
+
+    private suspend fun send(method: String, path: String, body: JSONObject? = null): JSONObject = try {
+        api.send(method, path, body)
+    } catch (e: ApiException) {
+        throw when (e.code) {
+            "validation" -> CardValidationException(e.message)
+            "collection_not_found" -> CollectionNotFoundException()
+            else -> e
         }
     }
 }
