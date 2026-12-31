@@ -5,12 +5,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Field, Input, StatusPicker } from '@/components/form';
 import { Poster } from '@/components/poster';
 import { RatingInput } from '@/components/rating-input';
-import { getDb } from '@/db/client';
-import type { AnimeCard, WatchStatus } from '@/db/schema';
+import type { AnimeCard, WatchStatus } from '@/domain/card';
 import { displayTitle, isValidDate, posterUri, todayString } from '@/lib/card-fields';
 import { confirm, showError } from '@/lib/confirm';
+import { errorMessage } from '@/lib/error-message';
 import { deletePosterFile, pickPoster } from '@/lib/poster-file';
-import { CardValidationError, deleteCard, getCard, updateCard } from '@/repositories/cards';
+import { useCardRepository } from '@/providers/repository-provider';
 import { colors, spacing } from '@/theme';
 
 type Draft = {
@@ -39,14 +39,26 @@ export default function CardDetailScreen() {
   const [card, setCard] = useState<AnimeCard | null | undefined>(undefined);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
+  const cards = useCardRepository();
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    getCard(getDb(), cardId).then((c) => {
-      setCard(c ?? null);
-      if (c) setDraft(toDraft(c));
-    });
-  }, [cardId]);
+    cards.get(cardId).then(
+      (c) => {
+        setCard(c ?? null);
+        if (c) setDraft(toDraft(c));
+      },
+      (e) => setLoadError(errorMessage(e, '카드를 불러오지 못했어요.')),
+    );
+  }, [cards, cardId]);
 
+  if (loadError) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.muted}>{loadError}</Text>
+      </View>
+    );
+  }
   if (card === undefined) return null;
   if (card === null || !draft) {
     return (
@@ -71,12 +83,12 @@ export default function CardDetailScreen() {
   const save = async () => {
     setSaving(true);
     try {
-      const updated = await updateCard(getDb(), card.id, draft);
+      const updated = await cards.update(card.id, draft);
       if (card.localPosterPath && card.localPosterPath !== updated.localPosterPath) deletePosterFile(card.localPosterPath);
       setCard(updated);
       setDraft(toDraft(updated));
     } catch (e) {
-      showError(e instanceof CardValidationError ? e.message : '저장하지 못했어요.');
+      showError(errorMessage(e, '저장하지 못했어요.'));
     } finally {
       setSaving(false);
     }
@@ -85,7 +97,12 @@ export default function CardDetailScreen() {
   const remove = async () => {
     const ok = await confirm('카드 삭제', `"${displayTitle(card)}" 카드를 지울까요? 되돌릴 수 없어요.`, '삭제');
     if (!ok) return;
-    await deleteCard(getDb(), card.id);
+    try {
+      await cards.delete(card.id);
+    } catch (e) {
+      showError(errorMessage(e, '삭제하지 못했어요.'));
+      return;
+    }
     deletePosterFile(card.localPosterPath);
     if (draft.localPosterPath !== card.localPosterPath) deletePosterFile(draft.localPosterPath);
     router.back();

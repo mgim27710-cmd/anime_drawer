@@ -4,10 +4,10 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Field, Input } from '@/components/form';
 import { Poster } from '@/components/poster';
-import { getDb } from '@/db/client';
 import { showError } from '@/lib/confirm';
+import { errorMessage } from '@/lib/error-message';
 import { deletePosterFile, pickPoster } from '@/lib/poster-file';
-import { CardValidationError, createCard } from '@/repositories/cards';
+import { useCardWriter } from '@/providers/repository-provider';
 import { colors, spacing } from '@/theme';
 
 /** 검색에 없는 작품을 직접 넣는 화면. 별점·감상은 저장 후 상세 화면에서 채운다. */
@@ -16,6 +16,7 @@ export default function NewCardScreen() {
   const [titleKorean, setTitleKorean] = useState('');
   const [poster, setPoster] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const cardWriter = useCardWriter();
 
   const choosePoster = async () => {
     const uri = await pickPoster();
@@ -27,10 +28,10 @@ export default function NewCardScreen() {
   const save = async () => {
     setSaving(true);
     try {
-      const card = await createCard(getDb(), { titleOriginal: title, titleKorean, localPosterPath: poster });
+      const card = await cardWriter.create({ titleOriginal: title, titleKorean, localPosterPath: poster });
       router.replace({ pathname: '/card/[id]', params: { id: String(card.id) } });
     } catch (e) {
-      showError(e instanceof CardValidationError ? e.message : '저장하지 못했어요.');
+      showError(errorMessage(e, '저장하지 못했어요.'));
       setSaving(false);
     }
   };

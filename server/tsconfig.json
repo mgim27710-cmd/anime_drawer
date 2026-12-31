@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "moduleResolution": "node10",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "rootDir": "..",
+    "outDir": "dist",
+    "types": ["node"],
+    "ignoreDeprecations": "6.0"
+  },
+  // 앱과 같은 카드 규칙을 쓰려고 ../src/domain 을 함께 컴파일한다. domain 은 앱·Expo 코드를 import 하지 않는다.
+  "include": ["src/**/*.ts", "../src/domain/**/*.ts"],
+  "exclude": ["src/**/*.test.ts", "src/test-support/**"]
+}
